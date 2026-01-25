@@ -1,17 +1,21 @@
 import pickle
 import os
 import re
+import numpy as np
 from pathlib import Path
 from textblob import TextBlob
 import nltk
 import spacy
+from scipy.sparse import hstack, csr_matrix
+import xgboost as xgb
 
 # Download required NLTK data
 nltk.download('punkt', quiet=True)
 nltk.download('punkt_tab', quiet=True)
 nltk.download('stopwords', quiet=True)
+nltk.download('opinion_lexicon', quiet=True)
 
-from nltk.corpus import stopwords
+from nltk.corpus import stopwords, opinion_lexicon
 from nltk.stem.porter import PorterStemmer
 
 # Initialize Stemmer and spaCy
@@ -22,6 +26,15 @@ except:
     print("⚠️ spaCy model not found. Installing...")
     os.system('python -m spacy download en_core_web_sm')
     nlp = spacy.load('en_core_web_sm')
+
+# Load positive and negative word lexicons for feature engineering
+try:
+    positive_words = set(opinion_lexicon.positive())
+    negative_words = set(opinion_lexicon.negative())
+except:
+    print("⚠️ Opinion lexicon not available")
+    positive_words = set()
+    negative_words = set()
 
 # Chat words dictionary
 chat_words = {
@@ -52,13 +65,28 @@ class SentimentAnalyzer:
         self.model = None
         self.vectorizer = None
         self.stopwords = set(stopwords.words('english'))
+        self.positive_words = positive_words
+        self.negative_words = negative_words
+        # Feature engineering column names (must match training order)
+        self.feature_cols = ['length', 'polarity', 'subjectivity', 'char_count', 'word_count', 
+                            'word_density', 'positive_word_count', 'negative_word_count',
+                            'review_length_tokens', 'positive_word_ratio', 'negative_word_ratio']
         self.load_model_and_vectorizer()
     
     def load_model_and_vectorizer(self):
         """Load the pre-trained sentiment model and TF-IDF vectorizer"""
         try:
-            # Load the sentiment model
-            if os.path.exists(self.model_path):
+            # Check for XGBoost JSON model first
+            xgb_model_path = Path(__file__).parent / 'xgboost_sentiment_model.json'
+            
+            if os.path.exists(xgb_model_path):
+                # Load XGBoost model from JSON
+                self.model = xgb.XGBClassifier()
+                self.model.load_model(xgb_model_path)
+                print("✅ XGBoost sentiment model loaded successfully")
+                print(f"   Model type: {type(self.model).__name__}")
+            elif os.path.exists(self.model_path):
+                # Fallback to pickle model
                 with open(self.model_path, 'rb') as f:
                     model_data = pickle.load(f)
                     
@@ -74,7 +102,7 @@ class SentimentAnalyzer:
                     print("✅ Sentiment model loaded successfully")
                     print(f"   Model type: {type(self.model).__name__}")
             else:
-                raise FileNotFoundError(f"Model file not found at {self.model_path}")
+                raise FileNotFoundError(f"Model file not found at {self.model_path} or {xgb_model_path}")
             
             # Load the TF-IDF vectorizer
             if os.path.exists(self.vectorizer_path):
@@ -135,10 +163,53 @@ class SentimentAnalyzer:
     def stem_words(self, tokens):
         """Apply Porter Stemming to tokens"""
         return [stemmer.stem(word) for word in tokens]
+    
+    def extract_features(self, text):
+        """Extract 11 engineered features from text"""
+        try:
+            # Basic features
+            length = len(text)
+            char_count = len(text)
+            word_count = len(text.split())
+            word_density = char_count / (word_count + 1)
+            
+            # TextBlob features
+            try:
+                blob = TextBlob(text)
+                polarity = blob.sentiment.polarity
+                subjectivity = blob.sentiment.subjectivity
+            except:
+                polarity = 0.0
+                subjectivity = 0.0
+            
+            # Positive and negative word counts
+            words = text.lower().split()
+            positive_word_count = sum(1 for word in words if word in self.positive_words)
+            negative_word_count = sum(1 for word in words if word in self.negative_words)
+            
+            # Review length in tokens
+            review_length_tokens = len(words)
+            
+            # Word ratios
+            positive_word_ratio = positive_word_count / (review_length_tokens + 1)
+            negative_word_ratio = negative_word_count / (review_length_tokens + 1)
+            
+            # Return features in the same order as training
+            features = [
+                length, polarity, subjectivity, char_count, word_count,
+                word_density, positive_word_count, negative_word_count,
+                review_length_tokens, positive_word_ratio, negative_word_ratio
+            ]
+            
+            return np.array(features).reshape(1, -1)
+        except Exception as e:
+            print(f"⚠️ Error extracting features: {e}")
+            # Return default features
+            return np.zeros((1, 11))
 
     def analyze_sentiment(self, text):
         """
-        Analyze sentiment of review text using TF-IDF vectorizer
+        Analyze sentiment of review text using TF-IDF + Feature Engineering + XGBoost
         Returns: dict with sentiment, confidence, rating, and color (NO NEUTRAL)
         """
         if not text or not isinstance(text, str):
@@ -170,10 +241,19 @@ class SentimentAnalyzer:
                     'text_color': 'text-green-600'
                 }
             
-            # Vectorize and predict
+            # 1. Extract TF-IDF features
             text_tfidf = self.vectorizer.transform([final_text])
-            prediction = self.model.predict(text_tfidf)[0]
-            probabilities = self.model.predict_proba(text_tfidf)[0]
+            
+            # 2. Extract engineered features from ORIGINAL text (not preprocessed)
+            engineered_features = self.extract_features(text)
+            engineered_features_sparse = csr_matrix(engineered_features)
+            
+            # 3. Combine TF-IDF with engineered features (same as training)
+            combined_features = hstack([text_tfidf, engineered_features_sparse])
+            
+            # 4. Predict using combined features
+            prediction = self.model.predict(combined_features)[0]
+            probabilities = self.model.predict_proba(combined_features)[0]
             confidence = probabilities[prediction] * 100
             
             # Determine sentiment, rating, and color
@@ -202,16 +282,16 @@ class SentimentAnalyzer:
             
             result = {
                 'sentiment': sentiment,
-                'confidence': round(confidence, 2),
-                'rating': rating,
+                'confidence': float(round(confidence, 2)),
+                'rating': int(rating),
                 'color': color,
                 'text_color': text_color,
             }
             
-            # Add probability scores if available
+            # Add probability scores if available (convert numpy types to Python float)
             try:
-                result['positive_score'] = round(probabilities[1] * 100, 2)
-                result['negative_score'] = round(probabilities[0] * 100, 2)
+                result['positive_score'] = float(round(probabilities[1] * 100, 2))
+                result['negative_score'] = float(round(probabilities[0] * 100, 2))
             except:
                 pass
             

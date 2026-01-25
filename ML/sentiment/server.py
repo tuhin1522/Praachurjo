@@ -25,13 +25,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize sentiment analyzer with BOTH model and vectorizer files
-print("🚀 Initializing Sentiment Analyzer...")
+# Initialize sentiment analyzer with XGBoost model and vectorizer
+# It will automatically try to load xgboost_sentiment_model.json first
+print("🚀 Initializing Sentiment Analyzer with XGBoost + Feature Engineering...")
 sentiment_analyzer = SentimentAnalyzer(
-    model_path='sentiment_model.pkl',
+    model_path='xgboost_model.pkl',
     vectorizer_path='tfidf_vectorizer.pkl'
 )
-print("✅ Sentiment Analyzer ready!")
+print("✅ Sentiment Analyzer ready with TF-IDF + 11 Engineered Features!")
 
 def get_db_connection():
     """Create and return database connection"""
@@ -67,13 +68,16 @@ class SentimentAnalysisRequest(BaseModel):
 async def root():
     """Root endpoint"""
     return {
-        "message": "Product Review Sentiment Analysis API with TF-IDF",
-        "version": "1.0.0",
+        "message": "Product Review Sentiment Analysis API with TF-IDF + XGBoost + Feature Engineering",
+        "version": "2.0.0",
         "status": "running",
         "model_info": {
+            "algorithm": "XGBoost + TF-IDF + 11 Engineered Features",
             "model": type(sentiment_analyzer.model).__name__ if sentiment_analyzer.model else "Not loaded",
             "vectorizer": type(sentiment_analyzer.vectorizer).__name__ if sentiment_analyzer.vectorizer else "Not loaded",
-            "vocabulary_size": len(sentiment_analyzer.vectorizer.vocabulary_) if sentiment_analyzer.vectorizer else 0
+            "vocabulary_size": len(sentiment_analyzer.vectorizer.vocabulary_) if sentiment_analyzer.vectorizer else 0,
+            "engineered_features": len(sentiment_analyzer.feature_cols),
+            "feature_names": sentiment_analyzer.feature_cols
         },
         "endpoints": {
             "analyze": "/api/analyze-sentiment",
@@ -85,7 +89,7 @@ async def root():
 
 @app.post("/api/analyze-sentiment")
 async def analyze_sentiment(request: SentimentAnalysisRequest):
-    """Analyze sentiment of given text using TF-IDF"""
+    """Analyze sentiment of given text using TF-IDF + Feature Engineering + XGBoost"""
     try:
         result = sentiment_analyzer.analyze_sentiment(request.text)
         return {
@@ -98,10 +102,12 @@ async def analyze_sentiment(request: SentimentAnalysisRequest):
 
 @app.post("/api/reviews/add", response_model=ReviewResponse)
 async def add_review(review: ReviewInput):
-    """Add a new product review with automatic sentiment analysis"""
+    """Add a new product review with automatic sentiment analysis using XGBoost + Feature Engineering"""
     try:
-        # Analyze sentiment using TF-IDF
+        # Analyze sentiment using TF-IDF + Feature Engineering + XGBoost
+        print(f"📝 Analyzing review: {review.review_description[:100]}...")
         sentiment_result = sentiment_analyzer.analyze_sentiment(review.review_description)
+        print(f"✅ Sentiment result: {sentiment_result}")
         
         # Get database connection
         conn = get_db_connection()
@@ -139,14 +145,20 @@ async def add_review(review: ReviewInput):
         
         return ReviewResponse(
             success=True,
-            message="Review added successfully with TF-IDF sentiment analysis",
+            message="Review added successfully with XGBoost + TF-IDF + Feature Engineering",
             review_id=review_id,
             sentiment_analysis=sentiment_result
         )
         
     except mysql.connector.Error as db_error:
+        print(f"❌ Database error: {db_error}")
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Database error: {str(db_error)}")
     except Exception as e:
+        print(f"❌ Error adding review: {e}")
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Error adding review: {str(e)}")
 
 @app.get("/api/reviews/{product_id}")
@@ -197,9 +209,17 @@ async def health_check():
         "status": "healthy",
         "model_loaded": sentiment_analyzer.model is not None,
         "vectorizer_loaded": sentiment_analyzer.vectorizer is not None,
+        "model_info": {
+            "type": type(sentiment_analyzer.model).__name__ if sentiment_analyzer.model else None,
+            "algorithm": "XGBoost + TF-IDF + 11 Engineered Features"
+        },
         "vectorizer_info": {
             "type": type(sentiment_analyzer.vectorizer).__name__ if sentiment_analyzer.vectorizer else None,
             "vocabulary_size": len(sentiment_analyzer.vectorizer.vocabulary_) if sentiment_analyzer.vectorizer else 0
+        },
+        "features": {
+            "engineered_features": sentiment_analyzer.feature_cols,
+            "total_features": len(sentiment_analyzer.feature_cols)
         },
         "timestamp": datetime.now().isoformat()
     }
@@ -208,6 +228,7 @@ if __name__ == "__main__":
     import uvicorn
     print("=" * 60)
     print("🚀 Starting Sentiment Analysis API Server")
+    print("   Algorithm: XGBoost + TF-IDF + 11 Engineered Features")
     print("=" * 60)
     print("📍 Server: http://0.0.0.0:8000")
     print("📚 API Docs: http://localhost:8000/docs")
