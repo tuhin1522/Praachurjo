@@ -1,0 +1,255 @@
+erDiagram
+
+    %% --- Core User & Identity (Base User Table + Type-Specific) ---
+    USER {
+        string user_id PK
+        string auth_provider_id
+        string name
+        string phone
+        string email
+        string location
+        string password
+        string status
+        datetime created_at
+    }
+
+    CUSTOMER {
+        string user_id PK,FK
+        string preferred_delivery_phone
+    }
+
+    SME {
+        string sme_id PK
+        string owner_user_id FK
+        string name
+        string trade_license
+        string category
+        string product_category_required
+        string age_years
+        string rating
+        string image
+        string status
+    }
+
+    SUPPLIER {
+        string supplier_id PK
+        string user_id FK
+        string contact_person
+        string verification_status
+        string trade_license
+        string category
+        string product_category_required
+        string age_years
+        string image
+        string rating
+    }
+
+    RIDER {
+        string rider_id PK
+        string user_id FK
+        string verification_status
+        string vehicle_type
+        string home_district
+        string home_upazila
+        string status
+    }
+
+    %% --- Separate Product Catalogs for SME and Supplier ---
+    SME_PRODUCT {
+        string product_id PK
+        string sme_id FK
+        string sku
+        string name
+        string base_category
+        string sub_category
+        string status
+        datetime created_at
+    }
+
+    SUPPLIER_PRODUCT {
+        string product_id PK
+        string supplier_id FK
+        string sku
+        string name
+        string base_category
+        string sub_category
+        string status
+        datetime created_at
+    }
+
+    %% --- Separate Offers for SME and Supplier ---
+    SME_PRODUCT_OFFER {
+        string offer_id PK
+        string sme_id FK
+        string product_id FK
+        int stock_qty
+        float price_per_unit
+        int min_order_qty
+        string status
+        datetime created_at
+    }
+
+    SUPPLIER_PRODUCT_OFFER {
+        string offer_id PK
+        string supplier_id FK
+        string product_id FK
+        int stock_qty
+        float price_per_unit
+        int min_order_qty
+        string status
+        datetime created_at
+    }
+
+    %% --- Separate Reviews for SME and Supplier ---
+    SME_PRODUCT_REVIEW {
+        string review_id PK
+        string product_id FK
+        string sme_id FK
+        string user_id FK
+        int rating
+        string comment
+        string sentiment_label
+        datetime created_at
+    }
+
+    SUPPLIER_PRODUCT_REVIEW {
+        string review_id PK
+        string product_id FK
+        string supplier_id FK
+        string user_id FK
+        int rating
+        string comment
+        string sentiment_label
+        datetime created_at
+    }
+
+    %% --- Orders, Items, Payments ---
+    ORDER {
+        string order_id PK
+        string customer_user_id FK
+        string seller_id FK
+        string seller_type
+        string rider_id FK
+        string delivery_address_line1
+        string delivery_address_line2
+        string delivery_district
+        string delivery_upazila
+        string delivery_phone
+        string status
+        float total_amount
+        int total_items
+        string payment_status
+        string payment_method
+        datetime created_at
+    }
+
+    ORDER_ITEM {
+        string order_item_id PK
+        string order_id FK
+        string product_id FK
+        string offer_id FK
+        string seller_type
+        int quantity
+        float unit_price
+        float line_total
+    }
+
+    PAYMENT {
+        string payment_id PK
+        string order_id FK
+        string payer_user_id FK
+        string payee_id FK
+        string payee_type
+        float amount
+        string method
+        string provider
+        string status
+        datetime created_at
+    }
+
+    %% --- Riders & Deliveries ---
+    DELIVERY {
+        string delivery_id PK
+        string order_id FK
+        string rider_id FK
+        string pickup_district
+        string pickup_upazila
+        string dropoff_district
+        string dropoff_upazila
+        string route_tag
+        string status
+        float reward_amount
+        string payout_status
+        datetime created_at
+    }
+
+    %% --- Notifications & ML Features ---
+    NOTIFICATION {
+        string notification_id PK
+        string user_id FK
+        string type
+        string message
+        bool read
+        datetime created_at
+    }
+
+    ML_FEATURE {
+        string feature_id PK
+        string entity_type
+        string entity_id FK
+        string model_context
+        datetime created_at
+    }
+
+    %% ============================
+    %% Relationships
+    %% ============================
+
+    %% User Type Specialization
+    USER ||--o| CUSTOMER : "extends_as"
+    USER ||--o| SME : "owns"
+    USER ||--o| SUPPLIER : "represents"
+    USER ||--o| RIDER : "is_profile_of"
+
+    %% SME Products & Offers
+    SME ||--o{ SME_PRODUCT : "lists"
+    SME_PRODUCT ||--o{ SME_PRODUCT_OFFER : "has_offer"
+    SME ||--o{ SME_PRODUCT_OFFER : "creates"
+    SME_PRODUCT ||--o{ SME_PRODUCT_REVIEW : "has_review"
+    SME ||--o{ SME_PRODUCT_REVIEW : "receives_review"
+    CUSTOMER ||--o{ SME_PRODUCT_REVIEW : "writes"
+
+    %% Supplier Products & Offers
+    SUPPLIER ||--o{ SUPPLIER_PRODUCT : "lists"
+    SUPPLIER_PRODUCT ||--o{ SUPPLIER_PRODUCT_OFFER : "has_offer"
+    SUPPLIER ||--o{ SUPPLIER_PRODUCT_OFFER : "creates"
+    SUPPLIER_PRODUCT ||--o{ SUPPLIER_PRODUCT_REVIEW : "has_review"
+    SUPPLIER ||--o{ SUPPLIER_PRODUCT_REVIEW : "receives_review"
+    CUSTOMER ||--o{ SUPPLIER_PRODUCT_REVIEW : "writes"
+
+    %% Orders & Items
+    CUSTOMER ||--o{ ORDER : "places"
+    SME ||--o{ ORDER : "fulfills"
+    SUPPLIER ||--o{ ORDER : "fulfills"
+    ORDER ||--o{ ORDER_ITEM : "contains"
+    SME_PRODUCT ||--o{ ORDER_ITEM : "is_in"
+    SUPPLIER_PRODUCT ||--o{ ORDER_ITEM : "is_in"
+    SME_PRODUCT_OFFER ||--o{ ORDER_ITEM : "priced_by"
+    SUPPLIER_PRODUCT_OFFER ||--o{ ORDER_ITEM : "priced_by"
+
+    %% Payments
+    ORDER ||--o| PAYMENT : "has"
+    CUSTOMER ||--o{ PAYMENT : "pays"
+    SME ||--o{ PAYMENT : "receives_payment"
+    SUPPLIER ||--o{ PAYMENT : "receives_payment"
+
+    %% Riders & Deliveries
+    RIDER ||--o{ DELIVERY : "performs"
+    ORDER ||--o| DELIVERY : "is_delivered_by"
+
+    %% Notifications & ML Features
+    USER ||--o{ NOTIFICATION : "receives"
+    SME ||--o{ ML_FEATURE : "features_for"
+    SUPPLIER ||--o{ ML_FEATURE : "features_for"
+    SME_PRODUCT ||--o{ ML_FEATURE : "features_for"
+    SUPPLIER_PRODUCT ||--o{ ML_FEATURE : "features_for"
