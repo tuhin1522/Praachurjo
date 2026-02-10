@@ -11,14 +11,22 @@ const Navbar = ({ user }) => {
     e.preventDefault();
     navigate(`/${user}/search/${search}`);
   }
-  const handleLogout = () => {
-    // Implement logout functionality here
-    console.log("Logging out...");
-    fetch("http://localhost:5000/logout", {
-      credentials: "include"
-    })
-      .then(window.location.reload(true))
-      .catch(error => console.error("Error:", error));
+  const handleLogout = async () => {
+    try {
+      const response = await fetch("http://localhost:5000/logout", {
+        method: "GET",
+        credentials: "include"
+      });
+      
+      if (response.ok) {
+        // Clear any local storage or state if needed
+        window.location.href = "/login";
+      } else {
+        console.error("Logout failed");
+      }
+    } catch (error) {
+      console.error("Error during logout:", error);
+    }
   }
   return (
     <div className="flex items-center h-[80px] px-6 border-b border-white/10 relative">
@@ -57,7 +65,13 @@ const Navbar = ({ user }) => {
             className="px-4 py-2 text-white bg-gradient-to-r from-pink-500 to-purple-500 rounded-xl hover:from-pink-600 hover:to-purple-600 transition-all font-bold whitespace-nowrap"
             to="/becomeaseller"
           >
-            Become a Seller
+            Become a SME
+          </NavLink>
+          <NavLink 
+            className="px-4 py-2 text-white bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl hover:from-blue-600 hover:to-cyan-600 transition-all font-bold whitespace-nowrap"
+            to="/becomeasupplier"
+          >
+            Become a Supplier
           </NavLink>
         </div>
         <div className={`flex items-center gap-6 ${user ? '' : 'hidden'}`}>

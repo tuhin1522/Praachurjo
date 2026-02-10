@@ -22,14 +22,21 @@ const Track = () => {
     .then(data => setProducts(data));
     },[user]);
     console.log(products);
-    const handleLogout = () => {
-        // Implement logout functionality here
-        console.log("Logging out...");
-        fetch("http://localhost:5000/logout",{
-        credentials: "include"
-        })
-        .then(navigate('/login'))
-        .catch(error => console.error("Error:", error));
+    const handleLogout = async () => {
+        try {
+            const response = await fetch("http://localhost:5000/logout", {
+                method: "GET",
+                credentials: "include"
+            });
+            
+            if (response.ok) {
+                window.location.href = "/login";
+            } else {
+                console.error("Logout failed");
+            }
+        } catch (error) {
+            console.error("Error during logout:", error);
+        }
     }
 
     const handleReviewClick = (product) => {

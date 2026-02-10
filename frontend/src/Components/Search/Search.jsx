@@ -13,14 +13,21 @@ const Search = () => {
     }, [])
     console.log(products);
     console.log(user);
-    const handleLogout = () => {
-    // Implement logout functionality here
-    console.log("Logging out...");
-    fetch("http://localhost:5000/logout", {
-      credentials: "include"
-    })
-      .then(window.location.reload(true))
-      .catch(error => console.error("Error:", error));
+    const handleLogout = async () => {
+    try {
+      const response = await fetch("http://localhost:5000/logout", {
+        method: "GET",
+        credentials: "include"
+      });
+      
+      if (response.ok) {
+        window.location.href = "/login";
+      } else {
+        console.error("Logout failed");
+      }
+    } catch (error) {
+      console.error("Error during logout:", error);
+    }
   }
     return (
         <div className="min-h-screen bg-gradient-to-br from-purple-700 via-indigo-800 to-blue-900">

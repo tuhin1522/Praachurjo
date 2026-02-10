@@ -119,12 +119,13 @@ import "react-toastify/dist/ReactToastify.css";
 const Signup = () => {
   const navigate = useNavigate();
   const [fname, setfname] = useState("");
-  const [username, setusername] = useState("");
   const [phone, setphone] = useState("");
   const [email, setemail] = useState("");
-  const [password, setpassword] = useState("");
   const [address, setaddress] = useState("");
+  const [password, setpassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -135,13 +136,18 @@ const Signup = () => {
       return;
     }
 
+    if (password !== confirmPassword) {
+      toast.error("Passwords do not match", { position: "top-center" });
+      return;
+    }
+
     setIsLoading(true);
     
     try {
       const response = await fetch("http://localhost:5000/customers/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fname, username, email, password, phone, address })
+        body: JSON.stringify({ fname, email, password, phone, address })
       });
       
       const data = await response.json();
@@ -233,13 +239,13 @@ const Signup = () => {
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-3">
           
-
+          {/* 1. Name - (matches 'name' column) */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.35 }}
           >
-            <label className="text-white font-medium text-xs mb-1 block">Full Name</label>
+            <label className="text-white font-medium text-xs mb-1 block">Full Name *</label>
             <input
               type="text"
               className="w-full px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 text-white placeholder-purple-300 focus:outline-none focus:border-pink-400 focus:bg-white/20 transition-all text-sm"
@@ -250,28 +256,33 @@ const Signup = () => {
             />
           </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.35 }}
-          >
-            <label className="text-white font-medium text-xs mb-1 block">Username</label>
-            <input
-              type="text"
-              className="w-full px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 text-white placeholder-purple-300 focus:outline-none focus:border-pink-400 focus:bg-white/20 transition-all text-sm"
-              placeholder="Enter your username"
-              value={username}
-              onChange={(e) => setusername(e.target.value)}
-              required
-            />
-          </motion.div>
-
+          {/* 2. Phone - (matches 'phone' column) */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.4 }}
           >
-            <label className="text-white font-medium text-xs mb-1 block">Email</label>
+            <label className="text-white font-medium text-xs mb-1 block">Phone Number *</label>
+            <input
+              type="tel"
+              className="w-full px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 text-white placeholder-purple-300 focus:outline-none focus:border-pink-400 focus:bg-white/20 transition-all text-sm"
+              placeholder="Enter 11 digit phone number"
+              pattern="[0-9]*"
+              minLength="11"
+              maxLength="11"
+              value={phone}
+              onChange={(e) => setphone(e.target.value)}
+              required
+            />
+          </motion.div>
+
+          {/* 3. Email - (matches 'email' column) */}
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.45 }}
+          >
+            <label className="text-white font-medium text-xs mb-1 block">Email *</label>
             <input
               type="email"
               className="w-full px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 text-white placeholder-purple-300 focus:outline-none focus:border-pink-400 focus:bg-white/20 transition-all text-sm"
@@ -282,12 +293,29 @@ const Signup = () => {
             />
           </motion.div>
 
+          {/* 4. Location - (matches 'location' column) */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.45 }}
+            transition={{ delay: 0.5 }}
           >
-            <label className="text-white font-medium text-xs mb-1 block">Password</label>
+            <label className="text-white font-medium text-xs mb-1 block">Location/Address</label>
+            <input
+              type="text"
+              className="w-full px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 text-white placeholder-purple-300 focus:outline-none focus:border-pink-400 focus:bg-white/20 transition-all text-sm"
+              placeholder="Enter your location or address"
+              value={address}
+              onChange={(e) => setaddress(e.target.value)}
+            />
+          </motion.div>
+
+          {/* 5. Password - (matches 'password' column) */}
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.55 }}
+          >
+            <label className="text-white font-medium text-xs mb-1 block">Password *</label>
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
@@ -307,44 +335,36 @@ const Signup = () => {
             </div>
           </motion.div>
 
+          {/* 6. Confirm Password */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.45 }}
+            transition={{ delay: 0.6 }}
           >
-            <label className="text-white font-medium text-xs mb-1 block">Phone Number</label>
-            <input
-              type="tel"
-              className="w-full px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 text-white placeholder-purple-300 focus:outline-none focus:border-pink-400 focus:bg-white/20 transition-all text-sm"
-              placeholder="Enter 11 digit phone number"
-              pattern="[0-9]*"
-              minLength="11"
-              maxLength="11"
-              value={phone}
-              onChange={(e) => setphone(e.target.value)}
-              required
-            />
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.55 }}
-          >
-            <label className="text-white font-medium text-xs mb-1 block">Address</label>
-            <input
-              type="text"
-              className="w-full px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 text-white placeholder-purple-300 focus:outline-none focus:border-pink-400 focus:bg-white/20 transition-all text-sm"
-              placeholder="Enter your address"
-              value={address}
-              onChange={(e) => setaddress(e.target.value)}
-            />
+            <label className="text-white font-medium text-xs mb-1 block">Confirm Password *</label>
+            <div className="relative">
+              <input
+                type={showConfirmPassword ? "text" : "password"}
+                className="w-full px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 text-white placeholder-purple-300 focus:outline-none focus:border-pink-400 focus:bg-white/20 transition-all text-sm"
+                placeholder="Re-enter your password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="absolute right-4 top-2.5 text-purple-200 hover:text-white transition"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+              >
+                {showConfirmPassword ? <IoEyeOffOutline size={18} /> : <IoEyeOutline size={18} />}
+              </button>
+            </div>
           </motion.div>
 
           {/* Submit Button */}
           <motion.button
             initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0, transition: { delay: 0.6 } }}
+            animate={{ opacity: 1, y: 0, transition: { delay: 0.65 } }}
             whileHover={{
               scale: 1.02,
               boxShadow: "0px 10px 30px rgba(236, 72, 153, 0.5)",
