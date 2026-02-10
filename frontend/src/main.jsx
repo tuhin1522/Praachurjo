@@ -14,7 +14,8 @@ import Admin from './Components/Admin/Admin.jsx'
 import Track from './Components/Track/Track.jsx'
 import Search from './Components/Search/Search.jsx'
 import Productdetails from './Components/Productdetails/Productdetails.jsx'
-import Become_a_seller from './Components/Become_a_seller/Become_a_seller.jsx'
+import BecomeSME from './Components/BecomeSME/BecomeSME.jsx'
+import BecomeSuppliers from './Components/BecomeSupplier/BecomeSuppliers.jsx'
 
 
 const router = createBrowserRouter([
@@ -38,7 +39,11 @@ const router = createBrowserRouter([
   },
   {
     path: '/becomeaseller',
-    element:<Become_a_seller />
+    element:<BecomeSME />
+  },
+  {
+    path: '/becomeasupplier',
+    element:<BecomeSuppliers />
   },
   {
     path: '/products/:id',

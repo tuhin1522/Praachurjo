@@ -1,12 +1,20 @@
-import mysql from 'mysql';
+import pg from 'pg';
+const { Pool } = pg;
 
+export const pool = new Pool({
+    host: "localhost",
+    user: "postgres",
+    password: "tuhin1522",
+    database: "praachurjo",
+    port: 5432
+});
 
-export const connection = () => {
-        let con = mysql.createConnection({
-        host: "localhost",
-        user: "root",
-        password: "Tuhin@2025",
-        database: "jkkniu-mart"
-    });
-    return con;
-}
+// Test the connection
+pool.connect((err, client, release) => {
+    if (err) {
+        console.error('Error connecting to PostgreSQL database:', err.stack);
+    } else {
+        console.log('Successfully connected to PostgreSQL database');
+        release();
+    }
+});
